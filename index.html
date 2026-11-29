@@ -1,0 +1,24 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rayt · Rastreo en vivo</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>body{margin:0;font-family:system-ui}#m{height:70vh}#i{padding:12px}img{width:56px;height:56px;border-radius:50%;float:left;margin-right:12px;object-fit:cover}.sos{background:#d32f2f;color:#fff;padding:8px 12px;font-weight:700}</style></head>
+<body><div class="sos">🚨 Rayt · Rastreo SOS en vivo</div><div id="m"></div><div id="i">Cargando…</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Configura estos valores (la anon key es pública por diseño; el acceso lo limita get_shared_trip)
+const SUPABASE_URL='https://eqvgihwwmungxpdtofur.supabase.co', ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVxdmdpaHd3bXVuZ3hwZHRvZnVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5ODMzNjQsImV4cCI6MjExMTU1OTM2NH0.JnfNmfQquzMzM5_-51cj-o_79qe0U4Uw2xAe14NQ7Ok';
+const token=location.pathname.split('/').pop()||new URLSearchParams(location.search).get('t');
+const map=L.map('m').setView([19.43,-99.13],14);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+let car,dest,first=true;
+async function tick(){
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/get_shared_trip',{method:'POST',headers:{apikey:ANON,'Content-Type':'application/json'},body:JSON.stringify({p_token:token})});
+  const d=await r.json();
+  if(!d){document.getElementById('i').textContent='Este enlace expiró o no es válido.';return}
+  const c=d.conductor||{};
+  document.getElementById('i').innerHTML=`${c.foto_url?`<img src="${c.foto_url}">`:''}<b>${c.nombre||'Conductor'}</b><br>${c.modelo||''} · Placas: <b>${c.placas||''}</b><br>Estado del viaje: ${d.estado}`;
+  if(!dest)dest=L.marker([d.destino.lat,d.destino.lng]).addTo(map).bindPopup('Destino');
+  if(d.ubicacion){const p=[d.ubicacion.lat,d.ubicacion.lng];car?car.setLatLng(p):car=L.marker(p).addTo(map).bindPopup('Vehículo');if(first){map.setView(p,16);first=false}}
+}
+tick();setInterval(tick,5000);
+</script></body></html>
