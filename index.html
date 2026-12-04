@@ -30,7 +30,7 @@ header i{display:inline-block;width:26px;height:26px;border-radius:7px;backgroun
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 // 1) Cambia estas dos líneas por los datos de TU proyecto (la anon key es pública; el acceso lo limita get_shared_trip)
-const SUPABASE_URL='https://TU-PROYECTO.supabase.co', ANON='TU_ANON_KEY';
+const SUPABASE_URL='https://eqvgihwwmungxpdtofur.supabase.co', ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVxdmdpaHd3bXVuZ3hwZHRvZnVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5ODMzNjQsImV4cCI6MjExMTU1OTM2NH0.JnfNmfQquzMzM5_-51cj-o_79qe0U4Uw2xAe14NQ7Ok';
 
 const q=new URLSearchParams(location.search);
 const token=q.get('t')||location.pathname.split('/').filter(Boolean).pop();
@@ -75,4 +75,3 @@ async function tick(){
 }
 tick();timer=setInterval(tick,5000);
 </script></body></html>
-
