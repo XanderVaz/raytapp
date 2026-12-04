@@ -37,7 +37,7 @@ const token=q.get('t')||location.pathname.split('/').filter(Boolean).pop();
 const ESTADOS={buscando:'Buscando conductor',aceptado:'Conductor asignado',en_camino:'Tu conductor va en camino',en_curso:'Viaje en curso',finalizado:'Viaje finalizado',cancelado:'Viaje cancelado'};
 const dark=matchMedia('(prefers-color-scheme: dark)').matches;
 const map=L.map('m',{zoomControl:false}).setView([19.43,-99.13],13);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/'+(dark?'dark_all':'light_all')+'/{z}/{x}/{y}{r}.png',{subdomains:'abcd',attribution:'© OpenStreetMap · © CARTO'}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/'+(dark?'dark_all':'light_all')+'/{z}/{x}/{y}{r}.png?key=cb1_5i8k_1_0d208d0c6de6ff06624af69f',{subdomains:'abcd',attribution:'© OpenStreetMap · © CARTO'}).addTo(map);
 const icon=(h,s)=>L.divIcon({className:'',html:h,iconSize:s,iconAnchor:[s[0]/2,s[1]/2]});
 let car,orig,dest,fitted=false,timer;
 
