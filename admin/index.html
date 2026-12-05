@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Rayt · Administración</title>
+<style>
+:root{--bg:#f6f6f6;--card:#fff;--fg:#000;--mut:#6b6b6b;--line:#e5e5e5;--ok:#06c167;--bad:#e11900;--warn:#f5a300;--btn:#000;--btnfg:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#141414;--fg:#fff;--mut:#a0a0a0;--line:#2a2a2a;--btn:#fff;--btnfg:#000}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header b{font-size:20px;letter-spacing:-.5px}header .sp{flex:1}.mut{color:var(--mut);font-size:13px}
+nav{display:flex;gap:8px;padding:12px 20px;overflow-x:auto}
+nav button{border:0;border-radius:20px;padding:9px 16px;background:var(--card);color:var(--fg);font-weight:700;cursor:pointer;border:1px solid var(--line);white-space:nowrap}
+nav button.on{background:var(--btn);color:var(--btnfg)}
+main{padding:4px 20px 40px;max-width:1000px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.stat b{display:block;font-size:30px;font-weight:900}.stat span{color:var(--mut);font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row .sp{flex:1}
+h3{margin:0 0 4px;font-size:18px}
+button.b{border:0;border-radius:10px;padding:10px 16px;font-weight:800;cursor:pointer;background:var(--btn);color:var(--btnfg)}
+button.ok{background:var(--ok);color:#fff}button.bad{background:var(--bad);color:#fff}button.gh{background:var(--line);color:var(--fg)}
+.pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:800;background:var(--line)}
+.docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:12px 0}
+.docs a{display:block;text-decoration:none;color:inherit}.docs img{width:100%;height:100px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--line)}
+.docs small{display:block;font-size:11px;color:var(--mut);margin-top:3px}.exp{color:var(--bad);font-weight:800}
+input{padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:15px;width:100%}
+#login{max-width:380px;margin:12vh auto;padding:0 20px}#login input{margin-bottom:10px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--btn);color:var(--btnfg);padding:12px 18px;border-radius:12px;font-weight:700;display:none;z-index:20}
+</style></head>
+<body>
+<div id="login">
+  <h1 style="letter-spacing:-1px">Rayt · Administración</h1>
+  <p class="mut">Acceso solo para administradores.</p>
+  <input id="em" type="email" placeholder="Correo" autocomplete="username">
+  <input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password">
+  <button class="b" id="go" style="width:100%">Entrar</button>
+  <p id="lerr" class="mut" style="color:var(--bad)"></p>
+</div>
+<div id="app" hidden>
+  <header><b>Rayt</b><span class="mut">Administración</span><span class="sp"></span><span class="mut" id="who"></span><button class="b gh" id="out">Salir</button></header>
+  <nav id="tabs"></nav>
+  <main id="view"></main>
+</div>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// 1) Pon aquí los datos de TU proyecto (la anon key es pública: lo que protege todo son las funciones del servidor, que exigen ser admin)
+const SUPABASE_URL = 'https://eqvgihwwmungxpdtofur.supabase.co', ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVxdmdpaHd3bXVuZ3hwZHRvZnVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5ODMzNjQsImV4cCI6MjExMTU1OTM2NH0.JnfNmfQquzMzM5_-51cj-o_79qe0U4Uw2xAe14NQ7Ok';
+const sb = supabase.createClient(SUPABASE_URL, ANON);
+const $ = (s) => document.querySelector(s);
+
+// Constructor DOM seguro: todo texto de usuarios entra como texto (nunca como HTML)
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) e.append(c instanceof Node ? c : document.createTextNode(c ?? ''));
+  return e;
+}
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; setTimeout(() => (t.style.display = 'none'), 3200); }
+const fmt = (d) => (d ? new Date(d).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+async function rpc(name, args) { const { data, error } = await sb.rpc(name, args); if (error) throw new Error(error.message); return data; }
+
+const TABS = { resumen: 'Resumen', pendientes: 'Pendientes', disputas: 'Disputas', multicuentas: 'Multicuentas', buscar: 'Buscar usuario' };
+let current = 'resumen';
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return;
+  const { data: ok } = await sb.rpc('is_admin');
+  if (ok !== true) { await sb.auth.signOut(); $('#lerr').textContent = 'Esta cuenta no es administradora.'; return; }
+  $('#login').hidden = true; $('#app').hidden = false; $('#who').textContent = session.user.email;
+  show(current);
+}
+$('#go').onclick = async () => {
+  $('#lerr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
+  if (error) { $('#lerr').textContent = 'Correo o contraseña incorrectos.'; return; }
+  boot();
+};
+$('#out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+function show(tab) {
+  current = tab;
+  const nav = $('#tabs'); nav.replaceChildren(...Object.entries(TABS).map(([k, v]) => h('button', { class: k === tab ? 'on' : '', onclick: () => show(k) }, v)));
+  const v = $('#view'); v.replaceChildren(h('p', { class: 'mut' }, 'Cargando…'));
+  ({ resumen: viewResumen, pendientes: viewPendientes, disputas: viewDisputas, multicuentas: viewMulti, buscar: viewBuscar })[tab]()
+    .catch((e) => v.replaceChildren(h('div', { class: 'card' }, 'Error: ' + e.message)));
+}
+
+async function viewResumen() {
+  const d = await rpc('admin_overview');
+  const S = [['usuarios', 'Usuarios'], ['clientes', 'Clientes'], ['conductores', 'Conductores'], ['pendientes', 'Por aprobar'], ['disputas', 'Disputas abiertas'],
+             ['viajes_hoy', 'Viajes hoy'], ['viajes_30d', 'Viajes finalizados (30 días)'], ['suscripciones_activas', 'Suscripciones activas'], ['en_prueba', 'En semana gratis']];
+  $('#view').replaceChildren(h('div', { class: 'grid' }, S.map(([k, l]) => h('div', { class: 'card stat' }, h('b', {}, String(d[k] ?? 0)), h('span', {}, l)))));
+}
+
+function userHeader(u) {
+  return h('div', { class: 'row' },
+    h('div', {}, h('h3', {}, u.nombre || '(sin nombre)'), h('div', { class: 'mut' }, [u.email, u.telefono && '+52 ' + u.telefono].filter(Boolean).join(' · '))),
+    h('span', { class: 'sp' }), h('span', { class: 'pill' }, u.rol || 'sin rol'));
+}
+
+async function setAccount(card, id, estado) {
+  let motivo = null;
+  if (estado === 'rechazado') { motivo = prompt('Motivo del rechazo (lo verá la persona):'); if (!motivo) return; }
+  try { await rpc('admin_set_account', { p_user: id, p_estado: estado, p_motivo: motivo }); card.remove(); toast(estado === 'aprobado' ? 'Cuenta aprobada' : 'Cuenta rechazada'); }
+  catch (e) { toast(e.message); }
+}
+
+async function viewPendientes() {
+  const list = await rpc('admin_pending_users');
+  const v = $('#view'); v.replaceChildren();
+  if (!list.length) return v.append(h('div', { class: 'card mut' }, 'No hay cuentas pendientes.'));
+  for (const u of list) {
+    const priv = (u.documentos || []).filter((d) => d.path.startsWith('kyc-docs/'));
+    const urls = {};
+    if (priv.length) {
+      const { data } = await sb.storage.from('kyc-docs').createSignedUrls(priv.map((d) => d.path.replace(/^kyc-docs\//, '')), 900);
+      (data || []).forEach((x, i) => { if (x.signedUrl) urls[priv[i].path] = x.signedUrl; });
+    }
+    const docs = (u.documentos || []).map((d) => {
+      const url = d.path.startsWith('avatars/') ? sb.storage.from('avatars').getPublicUrl(d.path.replace(/^avatars\//, '')).data.publicUrl : urls[d.path];
+      const vencido = d.vigencia && new Date(d.vigencia) < new Date();
+      return h('a', { href: url || '#', target: '_blank', rel: 'noopener' }, h('img', { src: url || '', loading: 'lazy', alt: d.tipo }),
+        h('small', {}, d.tipo.replaceAll('_', ' ')), d.vigencia ? h('small', { class: vencido ? 'exp' : '' }, 'vigencia ' + d.vigencia) : '');
+    });
+    const card = h('div', { class: 'card' }, userHeader(u),
+      u.rol === 'conductor' ? h('div', { class: 'mut', style: 'margin-top:6px' }, `Vehículo: ${u.vehiculo || '—'} · Placas: ${u.placas || '—'}`) : '',
+      h('div', { class: 'mut' }, 'Registro: ' + fmt(u.created_at)),
+      h('div', { class: 'docs' }, docs),
+      h('div', { class: 'row' }, h('button', { class: 'b ok', onclick: () => setAccount(card, u.id, 'aprobado') }, 'Aprobar'),
+        h('button', { class: 'b bad', onclick: () => setAccount(card, u.id, 'rechazado') }, 'Rechazar')));
+    v.append(card);
+  }
+}
+
+async function viewDisputas() {
+  const list = await rpc('admin_disputes');
+  const v = $('#view'); v.replaceChildren();
+  if (!list.length) return v.append(h('div', { class: 'card mut' }, 'No hay disputas abiertas.'));
+  for (const r of list) {
+    const resolve = async (accion, card) => { try { await rpc('admin_resolve_rating', { p_id: r.id, p_accion: accion }); card.remove(); toast(accion === 'restaurar' ? 'Calificación restaurada' : 'Calificación oculta'); } catch (e) { toast(e.message); } };
+    const card = h('div', { class: 'card' },
+      h('div', { class: 'row' }, h('h3', {}, '★'.repeat(r.stars) + ' · ' + (r.ratee.nombre || 'Usuario') + ' (' + r.ratee.rol + ')'), h('span', { class: 'sp' }), h('span', { class: 'mut' }, fmt(r.fecha))),
+      h('div', { class: 'mut' }, 'Calificó: ' + (r.rater.nombre || 'Usuario') + ' (' + r.rater.rol + ')'),
+      r.tags?.length ? h('div', { style: 'margin:8px 0' }, r.tags.map((t) => h('span', { class: 'pill', style: 'margin-right:6px' }, t.replaceAll('_', ' ')))) : '',
+      r.comentario ? h('p', {}, h('b', {}, 'Comentario privado: '), r.comentario) : '',
+      h('p', {}, h('b', {}, 'Versión de quien disputa: '), r.motivo || '—'),
+      h('div', { class: 'row' }, h('button', { class: 'b ok', onclick: () => resolve('ocultar', card) }, 'Disputa válida (ocultar)'), h('button', { class: 'b gh', onclick: () => resolve('restaurar', card) }, 'Mantener calificación')));
+    v.append(card);
+  }
+}
+
+async function viewMulti() {
+  const list = await rpc('admin_multi_accounts');
+  const v = $('#view'); v.replaceChildren();
+  if (!list.length) return v.append(h('div', { class: 'card mut' }, 'Ningún dispositivo con más de una cuenta.'));
+  for (const g of list) v.append(h('div', { class: 'card' }, h('h3', {}, 'Dispositivo ' + g.dispositivo + '… · ' + g.cuentas.length + ' cuentas'),
+    g.cuentas.map((c) => h('div', { class: 'mut', style: 'margin-top:6px' }, `${c.nombre || '(sin nombre)'} · ${c.email || '—'} · ${c.rol || '—'} · desde ${fmt(c.primera_vez)}`))));
+}
+
+async function viewBuscar() {
+  const v = $('#view'); const out = h('div', {});
+  const box = h('input', { placeholder: 'Correo, nombre, placas o teléfono (mín. 2 letras)' });
+  let t;
+  box.addEventListener('input', () => { clearTimeout(t); t = setTimeout(async () => {
+    try {
+      const list = await rpc('admin_search_users', { p_q: box.value });
+      out.replaceChildren(...list.map((u) => { const card = h('div', { class: 'card' }, userHeader(u),
+        h('div', { class: 'mut', style: 'margin-top:6px' }, `Cuenta: ${u.estado} · Suscripción: ${u.suscripcion || 'ninguna'}${u.expira ? ' hasta ' + fmt(u.expira) : ''}${u.placas ? ' · Placas ' + u.placas : ''}`),
+        h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'b ok', onclick: () => setAccount(card, u.id, 'aprobado') }, 'Aprobar'), h('button', { class: 'b bad', onclick: () => setAccount(card, u.id, 'rechazado') }, 'Rechazar'))); return card; }));
+      if (!list.length && box.value.trim().length > 1) out.replaceChildren(h('p', { class: 'mut' }, 'Sin resultados.'));
+    } catch (e) { toast(e.message); } }, 350); });
+  v.replaceChildren(h('div', { class: 'card' }, box), out);
+}
+boot();
+</script></body></html>
